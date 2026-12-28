@@ -1,0 +1,32 @@
+name: Atualizar placar
+on:
+  schedule:
+    - cron: "17 9 * * *" # todo dia, 6h17 em Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [gerar.mjs, .github/workflows/placar.yml]
+permissions:
+  contents: write
+  actions: write
+concurrency: placar
+jobs:
+  placar:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      USUARIO: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: node gerar.mjs
+      - name: Salvar se mudou
+        run: |
+          git add placar.svg placar-celular.svg
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Atualiza o placar"
+          git push
+      - name: Manter a rotina ativa
+        run: |
+          curl -fsS -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/placar.yml/enable"
